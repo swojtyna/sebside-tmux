@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Runs the same check as CI before git sends anything, so a red CI is caught on this machine (scripts/check --install).
+exec "$(git rev-parse --show-toplevel)/scripts/check"

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# The one check CI runs and the pre-push hook runs: lint, format, types, tests. Tests run with half the CPU limit
+# (0.02 s instead of 0.04 s), because CI runners are 2-4x slower than a laptop; a test that fits here fits there.
+#   scripts/check            run everything, stop at the first red step
+#   scripts/check --install  make git run this before every push (core.hooksPath=.githooks), once per clone
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ "${1:-}" == "--install" ]]; then
+  git config core.hooksPath .githooks
+  echo "pre-push hook on: git push now runs scripts/check first (off: git config --unset core.hooksPath)"
+  exit 0
+fi
+
+limit="${TEST_CPU_LIMIT_S:-0.02}"
+step() {
+  echo "== $*"
+  if ! "$@"; then
+    echo "scripts/check: '$*' failed. Fix it and run scripts/check again (CI runs the same steps)." >&2
+    exit 1
+  fi
+}
+step uv run ruff check
+step uv run ruff format --check
+step uv run mypy
+step env TEST_CPU_LIMIT_S="$limit" uv run pytest -q
+echo "scripts/check: all green (tests at ${limit} s of CPU each, CI limit 0.04 s)"
