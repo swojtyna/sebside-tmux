@@ -10,6 +10,7 @@ check by hand: `tests/manual/real_tmux.py` (see CONTRIBUTING.md).
 from __future__ import annotations
 
 import os
+import shlex
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -149,41 +150,55 @@ def source_plugin(server: TmuxWorld, env: dict[str, str] | None = None, shims: t
     assert done.ok, done.stderr
 
 
+def reload_plugin(server: TmuxWorld, tmp_path: Path, between: str = "") -> None:
+    """Load the plugin, run `between` (bash, `tmux` answered by the fake), load it again: one bash run, not two (CI
+    runners pay ~4x a laptop's CPU per bash start). Each load runs in its own subshell, so no shell variable carries
+    over, as with two `run-shell` calls."""
+    script = tmp_path / "reload.sh"
+    plugin = shlex.quote(str(PLUGIN))
+    script.write_text(f"( source {plugin} ) || exit 1\n{between}\n( source {plugin} ) || exit 1\n")
+    done = run_script(server, script, env=plugin_env(server), shims=("sebside",))
+    assert done.ok, done.stderr
+
+
 def toggle(server: TmuxWorld, pane: str) -> None:
     done = run_script(server, TOGGLE, pane, env=plugin_env(server), shims=("sebside",))
     assert done.ok, done.stderr
 
 
-# One plugin scenario (install, toggle on, reload, toggle off) in three tests, at most two bash runs each.
-def test_plugin_installs_hook_and_key_and_toggle_opens_the_sidebar(server: TmuxWorld):
+# One plugin scenario (install, toggle on, reload, toggle off), one bash run per test.
+def test_plugin_installs_hook_and_key(server: TmuxWorld):
     source_plugin(server)
     assert "session-closed[97]" in server.tmux("show-hooks", "-g")
     assert "toggle.sh" in server.tmux("list-keys", "-T", "prefix", "S")
-    pane = server.tmux("display-message", "-p", "-t", "=alpha:", "#{pane_id}")
-    toggle(server, pane)
-    roles = server.tmux("list-panes", "-t", "=alpha:", "-F", "#{@sebside_role}").split()
-    assert roles == ["sidebar"]
 
 
-def test_plugin_reload_is_idempotent(server: TmuxWorld):
-    source_plugin(server)
-    source_plugin(server)
+def test_plugin_reload_is_idempotent(server: TmuxWorld, tmp_path: Path):
+    reload_plugin(server, tmp_path)
     assert server.tmux("show-hooks", "-g").count("session-closed[97]") == 1
 
 
-def test_toggle_twice_opens_then_closes_the_sidebar(server: TmuxWorld):
+def test_toggle_opens_the_sidebar(server: TmuxWorld):
     server.tmux("set-environment", "-g", "SEBSIDE_BIN", "sebside")  # what the plugin sets on load
     pane = server.tmux("display-message", "-p", "-t", "=alpha:", "#{pane_id}")
     toggle(server, pane)
     assert server.tmux("list-panes", "-t", "=alpha:", "-F", "#{@sebside_role}").split() == ["sidebar"]
+
+
+def test_toggle_closes_an_open_sidebar(server: TmuxWorld, tmp_path: Path):
+    server.tmux("set-environment", "-g", "SEBSIDE_BIN", "sebside")
+    window = server.tmux("display-message", "-p", "-t", "=alpha:", "#{window_id}")
+    assert cli.main(["open", "--target", window], env_for(server, tmp_path)) == 0
+    assert server.tmux("list-panes", "-t", "=alpha:", "-F", "#{@sebside_role}").split() == ["sidebar"]
+    pane = server.tmux("display-message", "-p", "-t", "=alpha:", "#{pane_id}")
     toggle(server, pane)
     assert server.tmux("list-panes", "-t", "=alpha:", "-F", "#{@sebside_role}").split() == []
 
 
 def test_uninstall_removes_hook_key_and_sidebar(server: TmuxWorld, tmp_path: Path):
     source_plugin(server)
-    pane = server.tmux("display-message", "-p", "-t", "=alpha:", "#{pane_id}")
-    toggle(server, pane)
+    window = server.tmux("display-message", "-p", "-t", "=alpha:", "#{window_id}")
+    assert cli.main(["open", "--target", window], env_for(server, tmp_path)) == 0  # toggle.sh: its own tests
     assert cli.main(["uninstall"], env_for(server, tmp_path)) == 0
     assert "session-closed[97]" not in server.tmux("show-hooks", "-g")
     keys = server.client(server.socket, ["list-keys", "-T", "prefix", "S"])
@@ -272,11 +287,10 @@ def test_open_if_missing_opens_once_and_is_quiet(server: TmuxWorld, tmp_path: Pa
     assert capsys.readouterr().out == ""
 
 
-def test_auto_on_installs_hooks_at_fixed_indexes_and_reload_is_idempotent(server: TmuxWorld):
+def test_auto_on_installs_hooks_at_fixed_indexes_and_reload_is_idempotent(server: TmuxWorld, tmp_path: Path):
     server.tmux("set-hook", "-g", "session-created[0]", "set-option -g @mine yes")
     server.tmux("set-option", "-g", "@sebside-auto", "on")
-    source_plugin(server)
-    source_plugin(server)
+    reload_plugin(server, tmp_path)
     hooks = server.tmux("show-hooks", "-g")
     assert hooks.count("session-created[96]") == 1 and hooks.count("after-new-window[98]") == 1
     assert "session-created[0]" in hooks and "session-closed[97]" in hooks
@@ -293,11 +307,9 @@ def test_auto_on_opens_the_sidebar_in_new_sessions_and_windows(server: TmuxWorld
     assert sidebar_count(server, "=alpha:") == 0  # existing sessions are left alone
 
 
-def test_auto_off_removes_the_hooks_and_nothing_opens(server: TmuxWorld):
+def test_auto_off_removes_the_hooks_and_nothing_opens(server: TmuxWorld, tmp_path: Path):
     server.tmux("set-option", "-g", "@sebside-auto", "on")
-    source_plugin(server)
-    server.tmux("set-option", "-g", "@sebside-auto", "off")
-    source_plugin(server)
+    reload_plugin(server, tmp_path, between="tmux set-option -g @sebside-auto off")
     hooks = server.tmux("show-hooks", "-g")
     assert "session-created[96]" not in hooks and "after-new-window[98]" not in hooks
     assert "session-closed[97]" in hooks

@@ -12,10 +12,10 @@ Thanks for helping. Small, focused pull requests are easiest to review.
 3. One test, setup and teardown included, uses at most 0.04 s of CPU (`tests/conftest.py` fails a slower one, one
    that leaves a process running, and any `time.sleep`): a slow test is overbuilt, so test the logic as a pure
    function on small data, put tmux behind the fake and inject the clock instead of sleeping. Old slow tests are
-   listed in `tests/slow_tests_debt.txt`; that list only shrinks (it is empty now). `scripts/check` runs them at 0.02 s,
-   so there is margin for slower CI runners.
-4. Run `scripts/check`: ruff, ruff format, mypy and pytest with the CPU limit halved to 0.02 s (CI runners are
-   slower than a laptop). CI runs this same script.
+   listed in `tests/slow_tests_debt.txt`; that list only shrinks (it is empty now). `scripts/check` runs them at 0.009 s:
+   CI runners spend ~4x a laptop's CPU on the same test.
+4. Run `scripts/check`: ruff, ruff format, mypy and pytest at 0.009 s of CPU per test (CI runners are about
+   4x slower than a laptop). CI runs this same script with the real 0.04 s limit.
 5. When you change how sebside talks to tmux, check by hand against a real tmux once:
    `uv run pytest --noconftest tests/manual/real_tmux.py` (private tmux servers, never the default one; not part of
    the suite, it waits for real hooks and refreshes).

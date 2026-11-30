@@ -9,8 +9,8 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - One check for CI and contributors: `scripts/check` (ruff, ruff format, mypy, pytest). CI runs it; `scripts/check
-  --install` makes `git push` run it first. Locally tests get 0.02 s of CPU each, half the 0.04 s CI limit, so a test
-  that passes on a laptop also passes on slower CI runners.
+  --install` makes `git push` run it first. Locally tests get 0.009 s of CPU each, because CI
+  runners spend about 4x a laptop's CPU; end-to-end tests start bash once each, not twice.
 - The plugin scripts (`sebside.tmux`, `scripts/toggle.sh`) quote and search with bash built-ins instead of starting
   `sed`, `awk` and `dirname`, so loading the plugin and the toggle key are faster. Output is the same (hooks and key
   binding checked byte for byte against the previous version on a real tmux).

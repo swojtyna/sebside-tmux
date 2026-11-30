@@ -27,4 +27,4 @@ jobs:
       - run: uv sync --locked
       - run: scripts/check  # the same check the pre-push hook runs (CONTRIBUTING.md)
         env:
-          TEST_CPU_LIMIT_S: "0.04"  # the real limit on slow runners; locally scripts/check uses 0.02
+          TEST_CPU_LIMIT_S: "0.04"  # the real limit on slow runners; locally scripts/check uses 0.009

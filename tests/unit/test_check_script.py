@@ -25,5 +25,5 @@ def test_check_runs_every_step_with_a_tighter_local_limit():
     text = check.read_text()
     for step in ("ruff check", "ruff format --check", "mypy", "pytest"):
         assert f"uv run {step}" in text
-    assert 'limit="${TEST_CPU_LIMIT_S:-0.02}"' in text
+    assert 'limit="${TEST_CPU_LIMIT_S:-0.009}"' in text
     assert "git config core.hooksPath .githooks" in text

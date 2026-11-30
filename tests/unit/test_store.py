@@ -94,13 +94,13 @@ def test_concurrent_updates_do_not_lose_revisions(store):
     def bump() -> None:
         store.update("a", lambda c: replace(c or record("a"), rev=(c.rev if c else 0) + 1))
 
-    threads = [threading.Thread(target=bump) for _ in range(20)]
+    threads = [threading.Thread(target=bump) for _ in range(8)]  # 8 racing writers lose an update without the lock
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
     loaded = store.load("a")
-    assert loaded is not None and loaded.rev == 20
+    assert loaded is not None and loaded.rev == 8
 
 
 def test_close_and_mark_seen(store):

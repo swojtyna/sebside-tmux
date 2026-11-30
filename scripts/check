@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The one check CI runs and the pre-push hook runs: lint, format, types, tests. Tests run with half the CPU limit
-# (0.02 s instead of 0.04 s), because CI runners are 2-4x slower than a laptop; a test that fits here fits there.
+# The one check CI runs and the pre-push hook runs: lint, format, types, tests. Locally a test gets 0.009 s of CPU,
+# not 0.04 s: GitHub runners spent ~4x a laptop's CPU on the same test (0.010 s here, 0.041 s on macos-latest,
+# 2026-11-30), so a test that fits here fits there.
 #   scripts/check            run everything, stop at the first red step
 #   scripts/check --install  make git run this before every push (core.hooksPath=.githooks), once per clone
 set -euo pipefail
@@ -12,7 +13,7 @@ if [[ "${1:-}" == "--install" ]]; then
   exit 0
 fi
 
-limit="${TEST_CPU_LIMIT_S:-0.02}"
+limit="${TEST_CPU_LIMIT_S:-0.009}"
 step() {
   echo "== $*"
   if ! "$@"; then
