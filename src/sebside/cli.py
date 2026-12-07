@@ -24,6 +24,7 @@ from .config import SORTS, Config, config_path, load_from_env
 from .errors import EXIT_OK, SebsideError, StateError, TmuxError, UsageError
 from .log import logger, setup
 from .model import (
+    DOCKS,
     OPTION_GROUP,
     OPTION_ID,
     OPTION_ROLE,
@@ -89,6 +90,10 @@ def _parser() -> argparse.ArgumentParser:
     set_.add_argument("--pane", help="target pane id (default: $TMUX_PANE)")
     set_.add_argument(
         "--group", help='group id (default: the stored group, else the pane\'s @sebside_group; "" clears it)'
+    )
+    set_.add_argument(
+        "--dock",
+        help='"bottom" pins the card above the footer instead of in the list; "" or "none" undocks (default: kept)',
     )
 
     update = card.add_parser(
@@ -226,6 +231,18 @@ def _card_id(value: str) -> str:
     return card_id
 
 
+def _dock_arg(value: str | None) -> str | None:
+    """A --dock value: None when not given (the stored dock stays), "" to undock, else a known dock."""
+    if value is None:
+        return None
+    value = value.strip().lower()
+    if value in ("", "none"):
+        return ""
+    if value not in DOCKS:
+        raise UsageError(f'--dock {value!r} is not a dock: use "bottom", or "" / "none" to undock')
+    return value
+
+
 def run_card_set(ctx: Context, args: argparse.Namespace) -> int:
     card_id = _card_id(args.id)
     try:
@@ -239,6 +256,7 @@ def run_card_set(ctx: Context, args: argparse.Namespace) -> int:
     if resume is not None and not all(_utf8(word) and word.isprintable() for word in resume):
         raise UsageError("--resume must be printable UTF-8 text")
     group = _group_arg(args.group, empty=True)
+    dock = _dock_arg(args.dock)
     text = _text_fields(args)
     target = _target(args, ctx.env)
     if target is not None:
@@ -260,6 +278,8 @@ def run_card_set(ctx: Context, args: argparse.Namespace) -> int:
         elif not record.group and target is not None:
             updates["group"] = target.group  # without --group a stored group stays; with none stored, the pane's
         updates["pane_group"] = target.group if target else ""
+        if dock is not None:
+            updates["dock"] = dock
         return replace(
             record,
             **updates,
@@ -369,7 +389,11 @@ def run_card_list(ctx: Context, args: argparse.Namespace) -> int:
     panes = _tmux(args, ctx.env).list_panes() if _socket(args, ctx.env) else []
     group = _group_arg(args.group) or ""
     board = build(panes or [], ctx.store.load_all(), config, ctx.now, ctx.env.get("HOME", ""), group)
-    payload = {"live": [asdict(card) for card in board.live], "history": [asdict(card) for card in board.history]}
+    payload = {
+        "live": [asdict(card) for card in board.live],
+        "docked": [asdict(card) for card in board.docked],
+        "history": [asdict(card) for card in board.history],
+    }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return EXIT_OK
 

@@ -79,6 +79,7 @@ sidebar knows which pane the card belongs to and your status line can show the s
 | `--resume` | `resume` (argv list) | click or Enter on a closed card | not resumable |
 | `--cwd` | `cwd` | directory for resume | current directory |
 | `--group` | `group` | which sidebars show it (see [Groups](#groups)); `""` clears it | stored group, else the pane's `@sebside_group` |
+| `--dock` | `dock` | `bottom` pins the card above the footer (see [Docked cards](#docked-cards)); `""` or `none` undocks | stored dock, else in the list |
 | (automatic) | `tmux`: socket, server pid, pane | which pane is live | `null` outside tmux |
 | (automatic) | `schema`, `rev`, `created_at`, `updated_at`, `closed_at` | age on the right | |
 
@@ -105,6 +106,18 @@ group or other permissions. If a live card with the same id exists, Enter switch
 The allowlist covers the program, not its arguments: anything that can write a card file decides the arguments, so
 never list a shell or interpreter (`bash`, `sh`, `python`, `ssh`, `npx`, `env`) in `resume_programs`.
 
+### Docked cards
+
+`sebside card set --id usage --state working --title "usage" --dock bottom` pins a card to the bottom of the sidebar:
+it leaves the list and is drawn just above the footer (the counter, a group's footer and the usage meter), under a
+thin rule that sets it apart, with the same look as any card. Use it for a card you always want in the same place,
+such as a quota, a server or a long job. Several docked cards stack, ordered by id. Without `--dock`, a later
+`card set` keeps the stored dock; `--dock ""` or `--dock none` puts the card back in the list.
+
+A docked card is still counted, still follows [groups](#groups), and turns stale like any card; once closed it moves to
+"recently closed" like any other. `↑`/`↓` reach it after the last card of the list, and `Enter` or a click switches to
+it. When the pane is short, docked cards and the footer stay visible and the list gives way.
+
 Other commands:
 
 ```sh
@@ -116,7 +129,7 @@ sebside meter set --session gemini --label 5h --percent 3 --note "resets 05:15" 
 sebside meter clear --session gemini      # that session falls back to the shared meter
 sebside group set --id ID --title TEXT [--note TEXT]   # footer of the sidebars of one group (see Groups)
 sebside group clear --id ID
-sebside card list [--group ID]            # live and recently closed cards as JSON (only one group's with --group)
+sebside card list [--group ID]            # live, docked and recently closed cards as JSON (one group's with --group)
 sebside reconcile                         # close cards whose pane is gone (the hook runs this)
 sebside config path | show | get KEY
 sebside uninstall                         # remove hook, key binding, sidebar panes and @sebside_* pane options

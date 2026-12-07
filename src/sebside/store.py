@@ -6,7 +6,7 @@
   each other's changes.
 - The directory is 0700 and files 0600; files are opened with `O_NOFOLLOW` and skipped unless owned by us.
 - `"schema": 1` per card. Unknown fields are ignored; a file with a newer schema is shown but never rewritten. Fields
-  added later (such as `group` and `pane_group`) are optional: a file without them reads with their default.
+  added later (such as `group`, `pane_group` and `dock`) are optional: a file without them reads with their default.
 - Beside the cards: `meter.json` (the usage meter) and `groups/<group id>.json` (the footer of one group's sidebars;
   named like card files, with a hash for an id that has upper-case letters), written the same atomic, private way.
 """
@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .errors import StateError
-from .model import SCHEMA, CardRecord, Group, Meter, State, TmuxRef, parse_state, valid_group
+from .model import DOCKS, SCHEMA, CardRecord, Group, Meter, State, TmuxRef, parse_state, valid_group
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -82,6 +82,7 @@ def to_dict(record: CardRecord) -> dict[str, Any]:
         "seen_rev": record.seen_rev,
         "group": record.group,
         "pane_group": record.pane_group,
+        "dock": record.dock,
     }
 
 
@@ -153,6 +154,7 @@ def from_dict(data: Mapping[str, Any]) -> CardRecord | None:
         seen_rev=int(_num(data, "seen_rev")),
         group=group if valid_group(group) else "",
         pane_group=pane_group if valid_group(pane_group) else "",
+        dock=_str(data, "dock") if _str(data, "dock") in DOCKS else "",
         schema=schema,
         readonly=schema > SCHEMA,
     )

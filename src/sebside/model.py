@@ -34,6 +34,9 @@ OPTION_GROUP = "@sebside_group"
 GROUP_ID = re.compile(r"^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$")  # its file: groups/<id>.json (a hash for upper case)
 
 
+DOCKS: frozenset[str] = frozenset({"bottom"})  # where a card can be pinned; "" = in the list like any card
+
+
 def valid_group(value: str) -> bool:
     """A group id: 1..100 characters of letters, digits, `.`, `_` and `-`, not starting with a dot."""
     return bool(GROUP_ID.match(value))
@@ -96,6 +99,7 @@ class CardRecord:
     seen_rev: int = 0  # the done rev the user has looked at
     group: str = ""  # the group it belongs to; "" follows its pane's group (and none outside tmux)
     pane_group: str = ""  # its pane's group when last seen, kept so a closed card without a group stays in that one
+    dock: str = ""  # "bottom": pinned above the footer while open, not in the list; "" in the list
     schema: int = SCHEMA
     readonly: bool = False  # written by a newer sebside: shown, never rewritten
 
@@ -166,6 +170,7 @@ class Card:
     stale: bool = False
     seen: bool = False
     group: str = ""
+    dock: str = ""  # "bottom": drawn above the footer, not in the list (only open cards are docked)
     sources: dict[str, str] = field(default_factory=dict)  # field -> where the value came from
 
     @property

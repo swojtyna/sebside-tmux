@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Docked cards: `sebside card set --dock bottom` pins a card to the bottom of the sidebar, above the counter, group
+  footer and usage meter, under a thin rule and with the same look as any card. Several stack by id. A later `card
+  set` without `--dock` keeps it; `--dock ""` or `--dock none` undocks (optional field `dock`, files without it still
+  read). Docked cards still count, follow groups and go to "recently closed" once closed; arrows and Enter reach them;
+  on a short pane they stay visible and the list gives way. `card list` prints them under `docked`.
 - `sebside meter set --session NAME …` / `sebside meter clear --session NAME`: a usage meter for the sidebars of one
   tmux session, shown there instead of the shared meter (e.g. one tool's quota in its own session while every other
   session keeps the shared one). Stored in `meters/<name>.json` (atomic, 0600); a session without one shows the shared

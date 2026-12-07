@@ -395,7 +395,7 @@ def body_layout(
     muted = Style(config.colors["muted"], dim=True)
     if not board.cards:
         return [line(width, [("No tmux sessions to show.", muted)])], span, [None]
-    for index, card in enumerate(board.cards):
+    for index, card in enumerate(board.listed):
         if index == len(board.live) and board.history:
             rows.append(line(width, [("recently closed", muted)]))
             keys.append(None)
@@ -405,6 +405,27 @@ def body_layout(
         if card.key == selected_key:
             span = (start, len(rows))
     return rows, span, keys
+
+
+def docked_layout(
+    board: Board,
+    selected_key: str | None,
+    width: int,
+    config: Config,
+    now: float,
+    frame: int,
+    current_session: str | None = None,
+) -> tuple[list[Row], list[str | None]]:
+    """The docked cards, drawn like any card under a thin rule that sets them apart from the list, and the card key
+    of every row. Nothing without docked cards."""
+    if not board.docked:
+        return [], []
+    rows = [line(width, [(RULE * max(width - 2, 0), Style(config.colors["muted"], dim=True))])]
+    keys: list[str | None] = [None]
+    for card in board.docked:
+        rows += card_rows(card, width, card.key == selected_key, config, now, frame, current_session=current_session)
+        keys += [card.key] * (len(rows) - len(keys))
+    return rows, keys
 
 
 def body_rows(
@@ -433,7 +454,8 @@ def frame_layout(
     group: Group | None = None,
 ) -> tuple[list[Row], list[str | None]]:
     """The whole screen and, per screen row, the card key under it (None for anything else). Cards are scrolled to
-    keep the selection visible, then come the counter, the group's footer, the meter and the key hints."""
+    keep the selection visible, then come the docked cards, the counter, the group's footer, the meter and the key
+    hints. When the pane is short, the list gives way first: docked cards and the footer stay."""
     footer: list[Row] = []
     if message:
         footer.append(line(width, [(clip(message, width - 1), Style(config.colors["text"], bold=True))], margin=False))
@@ -442,7 +464,10 @@ def frame_layout(
     footer += group_rows(group, width, config)
     footer += meter_rows(meter, width, config, now)
     footer += hint_rows(width, config, prefix, mode)
-    room = max(height - len(footer), 0)
+    docked, docked_keys = (
+        ([], []) if mode != "list" else docked_layout(board, selected_key, width, config, now, frame, current_session)
+    )
+    room = max(height - len(footer) - len(docked), 0)
     selected = next((card for card in board.cards if card.key == selected_key), None)
     body_keys: list[str | None] = []
     if mode == "explain":
@@ -461,8 +486,8 @@ def frame_layout(
         return [], []
     tail = len(footer)
     return (
-        (body + footer)[-height:],
-        (body_keys + [None] * tail)[-height:],
+        (body + docked + footer)[-height:],
+        (body_keys + docked_keys + [None] * tail)[-height:],
     )
 
 

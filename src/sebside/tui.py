@@ -265,7 +265,7 @@ class App:
         if card.live:
             self.show(card)
             return
-        twin = next((live for live in self.board.live if live.card_id == card.card_id), None)
+        twin = next((live for live in self.board.open if live.card_id == card.card_id), None)
         if twin is not None:
             self.show(twin)
         elif not card.resume:
@@ -297,7 +297,7 @@ class App:
         card = self.selected
         if card is None or card.live:
             return
-        if any(live.card_id == card.card_id for live in self.board.live):
+        if any(live.card_id == card.card_id for live in self.board.open):
             self.message = "already running"
             return
         # Read once, from the descriptor whose owner and mode were checked, and run exactly what was confirmed.

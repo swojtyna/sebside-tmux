@@ -16,6 +16,8 @@ Rules:
   once closed stays in the group its pane had when last seen (`pane_group`, see `pane_groups`). A default card has
   its pane's group. With a group (the sidebar's own session has one), only the cards of that group are shown, live
   and closed; without one, every card is shown.
+- Docked cards (`dock = "bottom"`) are open cards drawn above the footer instead of in the list, ordered by id. They
+  follow every rule above (groups, stale, counts); once closed they go to the history like any other card.
 """
 
 from __future__ import annotations
@@ -37,13 +39,25 @@ GRACE_S = 2.0  # a card set this recently is never closed (card set writes the p
 class Board:
     live: list[Card] = field(default_factory=list)
     history: list[Card] = field(default_factory=list)
+    docked: list[Card] = field(default_factory=list)  # open cards pinned above the footer, by id
+
+    @property
+    def listed(self) -> list[Card]:
+        """The cards of the scrolling list: live, then recently closed."""
+        return self.live + self.history
 
     @property
     def cards(self) -> list[Card]:
-        return self.live + self.history
+        """Every card in screen order (the order ↑/↓ moves through): the list, then the docked cards."""
+        return self.live + self.history + self.docked
+
+    @property
+    def open(self) -> list[Card]:
+        """Every open card, listed or docked."""
+        return self.live + self.docked
 
     def counts(self) -> dict[State, int]:
-        return {state: sum(card.state is state for card in self.live) for state in State}
+        return {state: sum(card.state is state for card in self.open) for state in State}
 
 
 def tilde(path: str, home: str) -> str:
@@ -168,6 +182,7 @@ def card_from_record(record: CardRecord, pane: Pane | None, config: Config, now:
         stale=stale,
         seen=seen,
         group=record.group or (pane.group if pane else ""),
+        dock=record.dock,
         sources=sources,
     )
 
@@ -255,6 +270,7 @@ def build(
     server = server_of(panes)
     by_id = {pane.pane_id: pane for pane in panes}
     live: list[Card] = []
+    docked: list[Card] = []
     carded_sessions: set[str] = set()
     live_ids: set[str] = set()
     for record in records.values():
@@ -270,7 +286,7 @@ def build(
             carded_sessions.add(pane.session)
         card = card_from_record(record, pane, config, now, home)
         if not group or card.group == group:
-            live.append(card)
+            (docked if card.dock else live).append(card)
     by_session: dict[str, list[Pane]] = {}
     for pane in panes:
         if config.filter.allows(pane.session) and pane.session not in carded_sessions:
@@ -285,4 +301,5 @@ def build(
         key=lambda r: r.closed_at or 0.0,
         reverse=True,
     )
-    return Board(live, [history_card(record, home) for record in closed[: config.history]])
+    docked.sort(key=lambda card: card.card_id)
+    return Board(live, [history_card(record, home) for record in closed[: config.history]], docked)
