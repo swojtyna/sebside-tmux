@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A card set outside tmux (no pane) can no longer be selected: `↑`/`↓` skip it and a click on it does nothing, in
+  the list and docked alike (before, Enter or a click on it only showed "nothing to switch to").
+- A message line never cuts a docked card: on a short pane the message gives way instead.
+- No double line above the docked cards when the list ends with a card's own rule right above them.
+
 ### Changed
 
 - One check for CI and contributors: `scripts/check` (ruff, ruff format, mypy, pytest). CI runs it; `scripts/check

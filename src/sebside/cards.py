@@ -52,6 +52,11 @@ class Board:
         return self.live + self.history + self.docked
 
     @property
+    def selectable(self) -> list[str]:
+        """Keys of the cards the selection may land on, in screen order (open cards set outside tmux are skipped)."""
+        return [card.key for card in self.cards if card.selectable]
+
+    @property
     def open(self) -> list[Card]:
         """Every open card, listed or docked."""
         return self.live + self.docked

@@ -174,5 +174,10 @@ class Card:
     sources: dict[str, str] = field(default_factory=dict)  # field -> where the value came from
 
     @property
+    def selectable(self) -> bool:
+        """Can the selection land on it? Not an open card set outside tmux: it has no pane to switch to."""
+        return not self.live or self.in_tmux
+
+    @property
     def needs_you(self) -> bool:
         return self.live and self.state in ATTENTION

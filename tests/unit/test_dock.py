@@ -64,16 +64,68 @@ def test_docked_card_sits_under_a_rule_just_above_the_counter():
     assert all("a-usage" not in row for row in rows[: first - 1])
 
 
+def _in_tmux(count: int) -> tuple[list, dict]:
+    """`count` listed cards and one docked card `usage`, each on its own live pane."""
+    panes = [pane(f"%{i}", f"s{i}", card_id=f"job{i}") for i in range(count)]
+    panes.append(pane("%99", "u", card_id="usage"))
+    records = {f"job{i}": record(f"job{i}", pane_id=f"%{i}", title=f"job {i}") for i in range(count)}
+    records["usage"] = record("usage", pane_id="%99", title="usage", dock="bottom")
+    return panes, records
+
+
 def test_short_pane_keeps_docked_cards_and_cuts_the_list():
-    records = {f"job{i}": record(f"job{i}", pane_id=None, title=f"job {i}") for i in range(6)}
-    records["usage"] = record("usage", pane_id=None, title="usage", dock="bottom")
-    board = build([], records, Config(), NOW)
+    panes, records = _in_tmux(6)
+    board = build(panes, records, Config(), NOW)
     rows, keys = frame_layout(board, "card:job0", 36, 16, Config(), NOW)
     plain = [to_plain(r) for r in rows]
     assert len(plain) == 16
     assert any("usage" in row for row in plain)
     assert any("job 0" in row for row in plain) and not any("job 5" in row for row in plain)
     assert keys.count("card:usage") == 4  # its three lines and rule select it on a click
+
+
+def test_message_never_cuts_a_docked_card():
+    panes, records = _in_tmux(3)
+    board = build(panes, records, Config(), NOW)
+    plain = [to_plain(r) for r in frame_rows(board, "card:job0", 36, 30, Config(), NOW, message="oops")]
+    assert any(row.startswith("oops") for row in plain)
+    usage = next(i for i, row in enumerate(plain) if "usage" in row)
+    assert plain[usage + 3].strip().startswith(RULE)  # all four rows of the docked card are there
+    tight = [to_plain(r) for r in frame_rows(board, "card:usage", 36, 9, Config(), NOW, message="oops")]
+    assert any("usage" in row for row in tight) and not any(row.startswith("oops") for row in tight)
+
+
+def test_one_line_between_the_list_and_the_docked_block():
+    panes, records = _in_tmux(3)
+    board = build(panes, records, Config(), NOW)
+    # 4 footer rows + 5 docked rows; the list room is a whole number of cards at 17 and 21 (the list ends with its own
+    # rule), 18 leaves a partial card (the separator is drawn). job2 scrolls the list at 17.
+    for selected, height in (("card:job0", 17), ("card:job0", 21), ("card:job2", 17), ("card:job0", 18)):
+        plain = [to_plain(r) for r in frame_rows(board, selected, 36, height, Config(), NOW)]
+        usage = next(i for i, row in enumerate(plain) if "usage" in row)
+        assert plain[usage - 1].strip().startswith(RULE)
+        assert not plain[usage - 2].strip().startswith(RULE), (selected, height)
+        assert any(f"job {selected[-1]}" in row for row in plain), (selected, height)
+
+
+def test_card_set_outside_tmux_cannot_be_selected_listed_or_docked(server, tmux, store):
+    app = App(Config(), tmux, store, clock=lambda: NOW, socket_exists=lambda p: False)
+    server.panes += [FakePane("%1", "api"), FakePane("%2", "web")]
+    store.write(record("cron", State.ERROR, pane_id=None, title="cron"))  # first in the list: needs you
+    store.write(record("loop", State.WORKING, pane_id=None, title="loop", dock="bottom"))
+    app.refresh()
+    assert app.board.live[0].card_id == "cron"
+    assert app.selected_key == "pane:%1"
+    for key in ("up", "top", "bottom", "down"):
+        app.handle_key(key)
+        assert app.selected_key in ("pane:%1", "pane:%2")
+    app.rows(36, 30)
+    assert "card:cron" not in app.row_keys and "card:loop" not in app.row_keys
+    for row, key in enumerate(app.row_keys):
+        if key is None:  # rows of cron and loop, among others: a click there does nothing
+            app.handle_key(f"click:{row}")
+    assert app.message == ""
+    assert "switch-client" not in server.commands()
 
 
 # card set -----------------------------------------------------------------------------------------

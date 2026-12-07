@@ -161,7 +161,7 @@ class App:
             records = self.store.load_all()
         self.board = build(panes, records, self.config, now, self.home, self.group)
         self.footer = self.store.load_group(self.group) if self.group else None
-        keys = [card.key for card in self.board.cards]
+        keys = self.board.selectable
         if self.selected_key not in keys:
             self.selected_key = keys[0] if keys else None
             if self.mode == "confirm":
@@ -237,19 +237,19 @@ class App:
         card = self.selected
         if card is None or card.live:
             return
-        keys = [other.key for other in self.board.cards]
+        keys = self.board.selectable
         index = keys.index(card.key)
         done, reason = self.store.forget(card.card_id)
         if not done:
             self.message = f"cannot forget: {clean(reason)}"
             return
         self.refresh()
-        keys = [other.key for other in self.board.cards]
+        keys = self.board.selectable
         if keys:
             self.selected_key = keys[min(index, len(keys) - 1)]
 
     def _move(self, key: str) -> None:
-        keys = [card.key for card in self.board.cards]
+        keys = self.board.selectable
         if not keys:
             return
         index = keys.index(self.selected_key) if self.selected_key in keys else 0

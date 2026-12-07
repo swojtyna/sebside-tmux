@@ -388,7 +388,7 @@ def body_layout(
     current_session: str | None = None,
 ) -> tuple[list[Row], tuple[int, int], list[str | None]]:
     """All card rows, the row span of the selected card (for scrolling) and the card key of every row (None for
-    rows that belong to no card, such as the "recently closed" header)."""
+    rows that belong to no card, such as the "recently closed" header, and for cards that cannot be selected)."""
     rows: list[Row] = []
     keys: list[str | None] = []
     span = (0, 0)
@@ -401,10 +401,16 @@ def body_layout(
             keys.append(None)
         start = len(rows)
         rows += card_rows(card, width, card.key == selected_key, config, now, frame, current_session=current_session)
-        keys += [card.key] * (len(rows) - len(keys))
+        keys += [card.key if card.selectable else None] * (len(rows) - len(keys))
         if card.key == selected_key:
             span = (start, len(rows))
     return rows, span, keys
+
+
+def is_rule(row: Row) -> bool:
+    """A card's thin closing rule (or the docked block's separator)."""
+    text = to_plain(row).strip()
+    return bool(text) and set(text) == {RULE}
 
 
 def docked_layout(
@@ -424,7 +430,7 @@ def docked_layout(
     keys: list[str | None] = [None]
     for card in board.docked:
         rows += card_rows(card, width, card.key == selected_key, config, now, frame, current_session=current_session)
-        keys += [card.key] * (len(rows) - len(keys))
+        keys += [card.key if card.selectable else None] * (len(rows) - len(keys))
     return rows, keys
 
 
@@ -467,6 +473,8 @@ def frame_layout(
     docked, docked_keys = (
         ([], []) if mode != "list" else docked_layout(board, selected_key, width, config, now, frame, current_session)
     )
+    if message and height < len(footer) + len(docked):
+        footer = footer[1:]  # too short for both: the message gives way, a docked card never does
     room = max(height - len(footer) - len(docked), 0)
     selected = next((card for card in board.cards if card.key == selected_key), None)
     body_keys: list[str | None] = []
@@ -480,6 +488,15 @@ def frame_layout(
         offset = min(offset, start)
         body = rows[offset : offset + room]
         body_keys = keys[offset : offset + room]
+        if docked and body and len(body) == room and is_rule(body[-1]):
+            # The list ends with a card's own rule right above the docked block: one line is enough. Its row goes to
+            # the list: one more row above when scrolled, else a blank above the first card.
+            docked, docked_keys = docked[1:], docked_keys[1:]
+            if offset > 0:
+                body, body_keys = rows[offset - 1 : offset + room], keys[offset - 1 : offset + room]
+            else:
+                body, body_keys = [line(width, []), *body], [None, *body_keys]
+            room += 1
     body_keys += [None] * (room - len(body_keys))
     body += [line(width, [])] * (room - len(body))
     if height <= 0:

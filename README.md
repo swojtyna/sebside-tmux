@@ -88,7 +88,8 @@ States: `waiting`, `error`, `working`, `done`, `quiet`, `unknown`. Text is clean
 **Live or closed.** A card is live when its tmux server (socket and server pid) is running and its pane still
 exists. On every refresh the sidebar closes cards whose pane is gone ("reconciliation"); the plugin's
 `session-closed` hook only nudges that. Pane ids reused after a tmux restart cannot claim an old card, because the
-server pid differs. A card set outside tmux has no pane, is shown without one, and stays open until you clear it.
+server pid differs. A card set outside tmux has no pane, is shown without one, and stays open until you clear it. It has nothing to
+switch to, so the selection skips it: `↑`/`↓` pass over it and a click on it does nothing (docked or not).
 
 **Changing only the text.** `sebside card update --id build --subtitle "step 3 of 5"` changes the given text
 fields (`--title`, `--subtitle`, `--desc`, `--extra`) of an existing card and nothing else: not the state, not the
@@ -116,7 +117,8 @@ such as a quota, a server or a long job. Several docked cards stack, ordered by 
 
 A docked card is still counted, still follows [groups](#groups), and turns stale like any card; once closed it moves to
 "recently closed" like any other. `↑`/`↓` reach it after the last card of the list, and `Enter` or a click switches to
-it. When the pane is short, docked cards and the footer stay visible and the list gives way.
+it (a docked card set outside tmux cannot be selected, like any card without a pane). When the pane is short, docked
+cards and the footer stay visible and the list gives way; a message line gives way before a docked card would.
 
 Other commands:
 
