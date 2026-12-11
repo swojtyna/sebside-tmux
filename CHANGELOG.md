@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
 ### Fixed
 
 - A card set outside tmux (no pane) can no longer be selected: `↑`/`↓` skip it and a click on it does nothing, in
