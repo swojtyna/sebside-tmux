@@ -233,10 +233,10 @@ METER_FULL = "█"
 METER_EMPTY = "░"
 
 
-def meter_rows(meter: Meter | None, width: int, config: Config, now: float) -> list[Row]:
-    """`label ████████░░░░░░  47%` and the note under it, aligned with the bar. Nothing for a missing meter or one
-    older than `stale_hours` (its number would no longer be true)."""
-    if meter is None or now - meter.at > config.stale_hours * 3600:
+def meter_rows(meter: Meter | None, width: int, config: Config) -> list[Row]:
+    """`label ████████░░░░░░  47%` and the note under it, aligned with the bar. Nothing only for a missing meter: a
+    reading stays shown however old it is, until `sebside meter set` replaces it or `sebside meter clear` removes it."""
+    if meter is None:
         return []
     text = config.colors["text"]
     level = "error" if meter.percent >= 90 else "waiting" if meter.percent >= 75 else "working"
@@ -468,7 +468,7 @@ def frame_layout(
     footer.append(line(width, []))
     footer.append(counter_row(board, width, config, frame))
     footer += group_rows(group, width, config)
-    footer += meter_rows(meter, width, config, now)
+    footer += meter_rows(meter, width, config)
     footer += hint_rows(width, config, prefix, mode)
     docked, docked_keys = (
         ([], []) if mode != "list" else docked_layout(board, selected_key, width, config, now, frame, current_session)

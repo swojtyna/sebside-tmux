@@ -41,18 +41,23 @@ def test_invalid_file_is_ignored(tmp_path: Path):
 
 
 def test_rows_fill_the_width_with_a_proportional_bar():
-    rows = [to_plain(row) for row in meter_rows(Meter("week", 50, "resets Thu", NOW), 30, Config(), NOW)]
+    rows = [to_plain(row) for row in meter_rows(Meter("week", 50, "resets Thu", NOW), 30, Config())]
     assert len(rows) == 2
     assert rows[0].startswith("week ") and rows[0].rstrip().endswith("50%")
     assert rows[0].count("█") == rows[0].count("░") or abs(rows[0].count("█") - rows[0].count("░")) == 1
     assert rows[1].startswith("     resets Thu")
 
 
-def test_no_rows_without_a_meter_or_when_it_is_old():
+def test_no_rows_without_a_meter():
+    assert meter_rows(None, 30, Config()) == []
+
+
+def test_an_old_meter_stays_shown():
     config = Config()
-    assert meter_rows(None, 30, config, NOW) == []
-    old = Meter("week", 50, "", NOW - config.stale_hours * 3600 - 1)
-    assert meter_rows(old, 30, config, NOW) == []
+    old = Meter("week", 50, "resets Thu", NOW - config.stale_hours * 3600 * 10)
+    rows = [to_plain(row) for row in meter_rows(old, 30, config)]
+    assert len(rows) == 2
+    assert rows[0].startswith("week ") and rows[0].rstrip().endswith("50%")
 
 
 # session meters -----------------------------------------------------------------------------------
